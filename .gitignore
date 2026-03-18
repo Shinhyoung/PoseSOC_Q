@@ -1,0 +1,29 @@
+# Build outputs
+Release/
+build_temp/
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# YOLO model weights (large files)
+*.pt
+
+# Recordings
+recordings/
+
+# IDE
+.vscode/
+.idea/
+.claude/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Backup
+*_backup.py
