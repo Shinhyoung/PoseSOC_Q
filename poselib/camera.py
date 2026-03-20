@@ -85,6 +85,35 @@ def _init_realsense(state):
         if sensor.get_info(rs.camera_info.name) == "Stereo Module":
             state.ir_sensor = sensor
 
+    # Depth scale
+    depth_sensor = rs_device.first_depth_sensor()
+    state.depth_scale = depth_sensor.get_depth_scale()
+
+    # Depth 포스트프로세싱 필터
+    # 1) Threshold: 유효 범위 밖(너무 가깝거나 먼) depth 제거
+    state.rs_threshold_filter = rs.threshold_filter()
+    state.rs_threshold_filter.set_option(rs.option.min_distance, 0.15)   # 15cm
+    state.rs_threshold_filter.set_option(rs.option.max_distance, 6.0)    # 6m
+
+    # 2) Spatial: 공간 스무딩 (반복 횟수↑, 알파↓ → 더 부드러움)
+    state.rs_spatial_filter = rs.spatial_filter()
+    state.rs_spatial_filter.set_option(rs.option.filter_magnitude, 3)
+    state.rs_spatial_filter.set_option(rs.option.filter_smooth_alpha, 0.4)
+    state.rs_spatial_filter.set_option(rs.option.filter_smooth_delta, 25)
+    state.rs_spatial_filter.set_option(rs.option.holes_fill, 2)
+
+    # 3) Temporal: 시간축 안정화 (알파↓ → 프레임 간 변동 억제)
+    state.rs_temporal_filter = rs.temporal_filter()
+    state.rs_temporal_filter.set_option(rs.option.filter_smooth_alpha, 0.2)
+    state.rs_temporal_filter.set_option(rs.option.filter_smooth_delta, 30)
+
+    # 4) Hole filling: 빈 영역 채움
+    state.rs_hole_filling = rs.hole_filling_filter()
+    state.rs_hole_filling.set_option(rs.option.holes_fill, 1)  # 가장 가까운 값으로
+
+    print("[Depth] 포스트프로세싱 필터 활성화 "
+          "(Threshold + Spatial + Temporal + HoleFilling)")
+
     # Color intrinsics
     color_stream = state.profile.get_stream(rs.stream.color)
     intr = color_stream.as_video_stream_profile().get_intrinsics()

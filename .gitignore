@@ -4,6 +4,8 @@ build_temp/
 build/
 dist/
 *.spec
+build_venv/
+build_venv_cpu/
 
 # Python
 __pycache__/

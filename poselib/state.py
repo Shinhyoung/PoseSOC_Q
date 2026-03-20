@@ -25,6 +25,12 @@ class AppState:
     ir_sensor: object = None
     webcam_cap: object = None
     is_d435: bool = False
+    depth_scale: float = 0.001
+    rs_threshold_filter: object = None
+    rs_spatial_filter: object = None
+    rs_temporal_filter: object = None
+    rs_hole_filling: object = None
+    prev_depth_colormap: object = None
 
     # IR 노출
     ir_auto_exposure: bool = True
@@ -36,6 +42,11 @@ class AppState:
     current_device: str = "cpu"
     gpu_available: bool = False
     loaded_models: dict = field(default_factory=dict)
+
+    # 엔진 / 전송 모드
+    engine_type: str = "unity"   # "raw" | "unity" | "unreal"
+    rotation_space: str = "world"  # "world" | "local"
+    mirror: bool = False
 
     # OSC
     osc_client: object = None
@@ -50,6 +61,12 @@ class AppState:
     # 관절 보간
     joint_cache: dict = field(default_factory=dict)
     last_bboxes: dict = field(default_factory=dict)
+
+    # 쿼터니언 스무더
+    quat_smoothers: dict = field(default_factory=dict)
+
+    # 가림(Occlusion) 상태
+    occlusion_state: dict = field(default_factory=dict)
 
     # 녹화
     recording: bool = False
@@ -73,4 +90,7 @@ def create_from_settings(settings: dict) -> AppState:
         dot_projector_off=settings["dot_off"],
         selected_camera=cam,
         use_realsense=cam["type"] == "realsense",
+        engine_type=settings.get("engine", "unity"),
+        rotation_space=settings.get("rotation_space", "world"),
+        mirror=settings.get("mirror", False),
     )

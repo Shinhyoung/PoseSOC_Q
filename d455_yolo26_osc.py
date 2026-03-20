@@ -41,8 +41,15 @@ def main():
 
     # ── 상태 초기화 ──
     state = create_from_settings(settings)
+    engine_label = {"raw": "3D좌표", "unity": "Unity(Quat)",
+                    "unreal": "Unreal(Quat)"}
+    rot_label = (f"  회전={state.rotation_space.upper()}"
+                 if state.engine_type != "raw" else "")
+    mirror_label = "  Mirror=ON" if state.mirror else ""
     print(f"[설정] 카메라={state.selected_camera['name']}  "
-          f"OSC={state.osc_ip}:{state.osc_port}"
+          f"OSC={state.osc_ip}:{state.osc_port}  "
+          f"모드={engine_label.get(state.engine_type, state.engine_type)}"
+          f"{rot_label}{mirror_label}"
           + (f"  입력={'IR' if state.use_ir else 'Color'}"
              + ("  도트OFF" if state.dot_projector_off else "")
              if state.use_realsense else ""))

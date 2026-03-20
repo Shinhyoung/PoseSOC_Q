@@ -59,8 +59,10 @@ class _KF1D_CV:
         if not self.ready:
             return 0.0
         self.last_x = self.x
-        self.x += self.v
-        self.v *= 0.95
+        # 속도 제한: 프레임당 최대 2cm 이동
+        step = max(-0.02, min(0.02, self.v))
+        self.x += step
+        self.v *= 0.90  # 빠른 감쇠로 발산 방지
         self.P += self.Q * 2
         return self.x
 

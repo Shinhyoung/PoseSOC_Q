@@ -9,6 +9,9 @@ KALMAN_Q_MIN = 0.0001
 KALMAN_Q_MAX = 0.5
 KALMAN_Q_STEP = 2.0
 
+# ── 쿼터니언 스무딩 ──
+QUAT_SMOOTH_ALPHA = 0.5   # SLERP 보간 계수 (0=매우 부드러움, 1=필터 없음)
+
 # ── YOLO26 모델 ──
 YOLO_MODELS = {
     "n": "yolo26n-pose.pt",
@@ -62,6 +65,10 @@ REQUIRED_JOINTS = {
     "L_Wrist", "R_Wrist", "L_Hip", "R_Hip",
     "L_Knee", "R_Knee",
 }
+# 좌/우 분리: 한쪽만 충족해도 전송 허용 (자가 가림 대응)
+REQUIRED_JOINTS_CORE = {"L_Hip", "R_Hip"}
+REQUIRED_JOINTS_LEFT = {"L_Shoulder", "L_Elbow", "L_Wrist", "L_Knee"}
+REQUIRED_JOINTS_RIGHT = {"R_Shoulder", "R_Elbow", "R_Wrist", "R_Knee"}
 MIN_JOINT_RATIO = 0.7
 JOINT_CACHE_TIMEOUT = 0.5
 OCCLUDE_CACHE_TIMEOUT = 2.0
@@ -79,3 +86,8 @@ DEPTH_MAX = 5000
 # ── RealSense 재연결 ──
 MAX_RS_RETRIES = 5
 MAX_RS_RECONNECTS = 10
+
+# ── 가림(Occlusion) 감지 ──
+OCCLUSION_IOU_THRESHOLD = 0.15   # bbox IOU 임계값 (겹침 판정)
+OCCLUSION_PREDICT_TIMEOUT = 3.0  # 가림 시 예측 유지 시간 (초)
+MIN_OCCLUDE_JOINTS = 8           # 가림 시 최소 관절 수 (전송 조건)
