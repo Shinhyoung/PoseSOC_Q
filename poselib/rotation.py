@@ -63,17 +63,18 @@ BONE_PARENT = {
     "R_LowerLeg": "R_UpperLeg",
 }
 
-# ── T-pose 기준 방향 (엔진별 좌표계) ──
-#   RS→Unity:  (x, -y, z)   →  Y-up, Z-forward, X-right
-#   RS→Unreal: (z,  x, -y)  →  X-forward, Y-right, Z-up
+# ── T-pose 기준 방향 (엔진 좌표계, 카메라 시점) ──
+#   카메라 정면에서 사람이 T-pose를 했을 때의 뼈 방향
+#   RS→Unity:  (x, -y, z) → Y-up, Z-forward, X-right
+#   사람의 왼팔: 카메라 오른쪽 = +X, 오른팔: 카메라 왼쪽 = -X
 _TPOSE_RAW = {
     "unity": {
         "Spine":      (0, 1, 0),
         "Head":       (0, 1, 0),
-        "L_UpperArm": (-1, 0, 0),
-        "L_LowerArm": (-1, 0, 0),
-        "R_UpperArm": (1, 0, 0),
-        "R_LowerArm": (1, 0, 0),
+        "L_UpperArm": (1, 0, 0),
+        "L_LowerArm": (1, 0, 0),
+        "R_UpperArm": (-1, 0, 0),
+        "R_LowerArm": (-1, 0, 0),
         "L_UpperLeg": (0, -1, 0),
         "L_LowerLeg": (0, -1, 0),
         "R_UpperLeg": (0, -1, 0),
@@ -97,6 +98,38 @@ TPOSE_REFS = {}
 for _eng, _bones in _TPOSE_RAW.items():
     TPOSE_REFS[_eng] = {k: np.array(v, dtype=np.float64) for k, v in _bones.items()}
 
+# ── 로컬 회전 전용 T-pose refs (부모 로컬 공간) ──
+#   _TPOSE_SIDE=(-1,0,0) → 정면 시 부모=identity → local ref = world ref
+_TPOSE_LOCAL = {
+    "unity": {
+        "Spine":      (0, 1, 0),
+        "Head":       (0, 1, 0),
+        "L_UpperArm": (1, 0, 0),
+        "L_LowerArm": (1, 0, 0),
+        "R_UpperArm": (-1, 0, 0),
+        "R_LowerArm": (-1, 0, 0),
+        "L_UpperLeg": (0, -1, 0),
+        "L_LowerLeg": (0, -1, 0),
+        "R_UpperLeg": (0, -1, 0),
+        "R_LowerLeg": (0, -1, 0),
+    },
+    "unreal": {
+        "Spine":      (0, 0, 1),
+        "Head":       (0, 0, 1),
+        "L_UpperArm": (0, 1, 0),
+        "L_LowerArm": (0, 1, 0),
+        "R_UpperArm": (0, -1, 0),
+        "R_LowerArm": (0, -1, 0),
+        "L_UpperLeg": (0, 0, -1),
+        "L_LowerLeg": (0, 0, -1),
+        "R_UpperLeg": (0, 0, -1),
+        "R_LowerLeg": (0, 0, -1),
+    },
+}
+TPOSE_LOCAL_REFS = {}
+for _eng, _bones in _TPOSE_LOCAL.items():
+    TPOSE_LOCAL_REFS[_eng] = {k: np.array(v, dtype=np.float64) for k, v in _bones.items()}
+
 # ── T-pose 프레임 기준 (Hips/Spine 3축 회전용) ──
 #   side = L→R 방향, up = 위쪽 방향
 _TPOSE_UP = {
@@ -104,9 +137,9 @@ _TPOSE_UP = {
     "unreal": np.array([0, 0, 1], dtype=np.float64),
 }
 _TPOSE_SIDE = {
-    # 카메라 정면 촬영 시 R-L 방향은 -X(Unity)/-Y(Unreal)
-    "unity":  np.array([1, 0, 0], dtype=np.float64),
-    "unreal": np.array([0, 1, 0], dtype=np.float64),
+    # 카메라 정면 촬영 시 R-L = -X/-Y → 정면=identity (0° 회전, 안정)
+    "unity":  np.array([-1, 0, 0], dtype=np.float64),
+    "unreal": np.array([0, -1, 0], dtype=np.float64),
 }
 
 
@@ -290,7 +323,11 @@ class QuaternionSmoother:
 # ────────────────────────────────────────────
 
 def convert_position(x, y, z, engine):
-    """RealSense → 엔진 좌표계 변환"""
+    """RealSense → 엔진 좌표계 변환
+    RS:     X-right, Y-down,  Z-forward (오른손)
+    Unity:  X-right, Y-up,    Z-forward (왼손)  → Y만 반전
+    Unreal: X-forward, Y-right, Z-up           → 축 재배치
+    """
     if engine == "unity":
         return (x, -y, z)
     elif engine == "unreal":
@@ -322,16 +359,14 @@ def mirror_joint_data(joint_data):
 #  메인: 관절 위치 → 뼈 회전
 # ────────────────────────────────────────────
 
-def compute_bone_rotations(joint_data, engine, rotation_space="world",
-                           mirror=False):
+def compute_bone_rotations(joint_data, engine, mirror=False):
     """
-    3D 관절 위치 → 뼈 회전(Quaternion) 계산.
+    3D 관절 위치 → 뼈 로컬 회전(Quaternion) 계산.
 
     Parameters
     ----------
     joint_data      : dict  {joint_name: (x, y, z)}  — RealSense 좌표
     engine          : str   "unity" | "unreal"
-    rotation_space  : str   "world" | "local"
     mirror          : bool  True이면 거울 모드 (좌우 반전)
 
     Returns
@@ -356,6 +391,7 @@ def compute_bone_rotations(joint_data, engine, rotation_space="world",
         conv["Shoulder_Center"] = (conv["L_Shoulder"] + conv["R_Shoulder"]) * 0.5
 
     tpose = TPOSE_REFS.get(engine, TPOSE_REFS["unity"])
+    tpose_local = TPOSE_LOCAL_REFS.get(engine, TPOSE_LOCAL_REFS["unity"])
 
     # 월드 회전 계산
     world_quats = {}
@@ -380,7 +416,6 @@ def compute_bone_rotations(joint_data, engine, rotation_space="world",
                 spine_up, spine_side, engine)
             spine_frame_ok = True
 
-    # 나머지 뼈: 단일 벡터 방식 (Spine은 프레임 방식 실패 시 폴백)
     # 나머지 뼈: 단일 벡터 방식 (Spine은 프레임 방식 실패 시 폴백)
     for bone, (pj, cj) in BONE_DEFS.items():
         if bone == "Spine" and spine_frame_ok:
@@ -407,41 +442,38 @@ def compute_bone_rotations(joint_data, engine, rotation_space="world",
     if spine_frame_ok:
         frame_based.add("Spine")
 
-    if rotation_space == "local":
-        for bone, q_world in world_quats.items():
-            parent = BONE_PARENT.get(bone)
-            if parent and parent in world_quats:
-                q_parent = world_quats[parent]
+    # 로컬 회전 계산
+    for bone, q_world in world_quats.items():
+        parent = BONE_PARENT.get(bone)
+        if parent and parent in world_quats:
+            q_parent = world_quats[parent]
 
-                if bone in frame_based:
-                    # 부모·자식 모두 frame-based → inv(parent) * child 정확
-                    q_local = quat_multiply(quat_inverse(q_parent), q_world)
-                elif bone in BONE_DEFS:
-                    # 단일벡터 뼈: 방향을 부모 로컬 공간으로 변환 후 계산
-                    pj, cj = BONE_DEFS[bone]
-                    if pj in conv and cj in conv:
-                        bone_dir = _normalize(conv[cj] - conv[pj])
-                        if _norm(bone_dir) > 1e-8:
-                            bone_dir_local = _rotate_vec(
-                                quat_inverse(q_parent), bone_dir)
-                            q_local = quat_from_two_vectors(
-                                tpose[bone], bone_dir_local)
-                        else:
-                            q_local = np.array([0, 0, 0, 1], dtype=np.float64)
+            if bone in frame_based:
+                # 부모·자식 모두 frame-based → inv(parent) * child 정확
+                q_local = quat_multiply(quat_inverse(q_parent), q_world)
+            elif bone in BONE_DEFS:
+                # 단일벡터 뼈: 방향을 부모 로컬 공간으로 변환 후 계산
+                pj, cj = BONE_DEFS[bone]
+                if pj in conv and cj in conv:
+                    bone_dir = _normalize(conv[cj] - conv[pj])
+                    if _norm(bone_dir) > 1e-8:
+                        bone_dir_local = _rotate_vec(
+                            quat_inverse(q_parent), bone_dir)
+                        q_local = quat_from_two_vectors(
+                            tpose_local[bone], bone_dir_local)
                     else:
-                        q_local = quat_multiply(
-                            quat_inverse(q_parent), q_world)
+                        q_local = np.array([0, 0, 0, 1], dtype=np.float64)
                 else:
-                    q_local = quat_multiply(quat_inverse(q_parent), q_world)
-
-                n = _norm(q_local)
-                if n > 1e-8:
-                    q_local = q_local / n
-                result[bone] = tuple(float(v) for v in q_local)
+                    q_local = quat_multiply(
+                        quat_inverse(q_parent), q_world)
             else:
-                result[bone] = tuple(float(v) for v in q_world)
-    else:
-        for bone, q_world in world_quats.items():
+                q_local = quat_multiply(quat_inverse(q_parent), q_world)
+
+            n = _norm(q_local)
+            if n > 1e-8:
+                q_local = q_local / n
+            result[bone] = tuple(float(v) for v in q_local)
+        else:
             result[bone] = tuple(float(v) for v in q_world)
 
     return result

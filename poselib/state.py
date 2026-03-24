@@ -45,7 +45,7 @@ class AppState:
 
     # 엔진 / 전송 모드
     engine_type: str = "unity"   # "raw" | "unity" | "unreal"
-    rotation_space: str = "world"  # "world" | "local"
+    rotation_space: str = "local"
     mirror: bool = False
 
     # OSC
@@ -91,6 +91,6 @@ def create_from_settings(settings: dict) -> AppState:
         selected_camera=cam,
         use_realsense=cam["type"] == "realsense",
         engine_type=settings.get("engine", "unity"),
-        rotation_space=settings.get("rotation_space", "world"),
+        rotation_space="local",
         mirror=settings.get("mirror", False),
     )

@@ -416,7 +416,6 @@ def run(state):
                             if state.engine_type != "raw":
                                 rot_data = compute_bone_rotations(
                                     filled, state.engine_type,
-                                    state.rotation_space,
                                     state.mirror)
                                 if track_id not in state.quat_smoothers:
                                     state.quat_smoothers[track_id] = {}
@@ -585,8 +584,7 @@ def _render_hud(state, img, w, h, detected, infer_ms, fps, use_ir):
     eng = {"raw": "3D", "unity": "Unity", "unreal": "Unreal"}.get(
         state.engine_type, "?")
     if state.engine_type != "raw":
-        rot_label = "W" if state.rotation_space == "world" else "L"
-        eng = f"{eng}({rot_label})"
+        eng = f"{eng}(Local)"
     if state.mirror:
         eng = f"{eng}+Mirror"
     if state.use_realsense:

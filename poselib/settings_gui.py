@@ -78,25 +78,8 @@ def show_settings_dialog(cameras: list) -> dict:
                     variable=mirror_var).grid(
         row=6, column=0, columnspan=2, sticky="w", pady=3)
 
-    # ── 회전 공간 (World / Local) ──
-    ttk.Label(frame, text="회전 공간:").grid(row=7, column=0, sticky="w", pady=3)
-    rot_space_var = tk.StringVar(value="World")
-    rot_space_frame = ttk.Frame(frame)
-    rot_space_frame.grid(row=7, column=1, sticky="w", padx=5)
-    rot_world_rb = ttk.Radiobutton(rot_space_frame, text="World",
-                                   variable=rot_space_var, value="World")
-    rot_world_rb.pack(side="left")
-    rot_local_rb = ttk.Radiobutton(rot_space_frame, text="Local",
-                                   variable=rot_space_var, value="Local")
-    rot_local_rb.pack(side="left", padx=10)
-
     def on_engine_change(*_):
-        is_rot = engine_var.get() in ("Unity", "Unreal")
-        st = "normal" if is_rot else "disabled"
-        rot_world_rb.configure(state=st)
-        rot_local_rb.configure(state=st)
-        if not is_rot:
-            rot_space_var.set("World")
+        pass
 
     engine_combo.bind("<<ComboboxSelected>>", on_engine_change)
     on_engine_change()
@@ -123,7 +106,7 @@ def show_settings_dialog(cameras: list) -> dict:
             "dot_off": dot_var.get(),
             "engine": {"3D 좌표": "raw", "Unity": "unity",
                        "Unreal": "unreal"}.get(engine_var.get(), "unity"),
-            "rotation_space": rot_space_var.get().lower(),
+            "rotation_space": "local",
             "mirror": mirror_var.get(),
         })
         root.destroy()
